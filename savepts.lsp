@@ -10,6 +10,7 @@
 ;;;
 ;;; Поддерживаются объекты POINT и блоки INSERT (точка вставки).
 ;;; Координаты берутся из чертежа в мировой системе (WCS).
+;;; В Excel X, Y и Z записываются целыми числами после математического округления.
 
 (vl-load-com)
 
@@ -53,6 +54,14 @@
     (cadr pt)
     (if (caddr pt) (caddr pt) 0.0)
   )
+)
+
+;; Математическое округление до ближайшего целого.
+;; 1.4 -> 1, 1.5 -> 2, -1.5 -> -2.
+;; Для отрицательных чисел 0.5 вычитается, потому что fix отбрасывает
+;; дробную часть в сторону нуля.
+(defun pts:round-int (n)
+  (fix (+ n (if (minusp n) -0.5 0.5)))
 )
 
 (defun pts:unix-path (path)
@@ -108,15 +117,22 @@
     )
     (progn
       (setq pt (pts:ensure-3d pt))
+      (setq pt
+        (list
+          (pts:round-int (car pt))
+          (pts:round-int (cadr pt))
+          (pts:round-int (caddr pt))
+        )
+      )
       (setq n (1+ (length rows)))
       (pts:highlight ename)
       (princ
         (strcat
           "\n  "
           (itoa n)
-          ":  X=" (rtos (car pt) 2 6)
-          "  Y=" (rtos (cadr pt) 2 6)
-          "  Z=" (rtos (caddr pt) 2 6)
+          ":  X=" (itoa (car pt))
+          "  Y=" (itoa (cadr pt))
+          "  Z=" (itoa (caddr pt))
         )
       )
       (append rows (list (list n (car pt) (cadr pt) (caddr pt) ename)))
@@ -329,9 +345,9 @@
         (write-line
           (strcat
             (itoa (nth 0 item)) ";"
-            (rtos (nth 1 item) 2 6) ";"
-            (rtos (nth 2 item) 2 6) ";"
-            (rtos (nth 3 item) 2 6)
+            (itoa (nth 1 item)) ";"
+            (itoa (nth 2 item)) ";"
+            (itoa (nth 3 item))
           )
           file
         )
