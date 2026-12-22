@@ -11,6 +11,7 @@
 ;;; Поддерживаются объекты POINT и блоки INSERT (точка вставки).
 ;;; Координаты берутся из чертежа в мировой системе (WCS).
 ;;; В Excel X, Y и Z записываются целыми числами после математического округления.
+;;; Рядом добавляются те же координаты в метрах: миллиметры делятся на 1000.
 
 (vl-load-com)
 
@@ -62,6 +63,11 @@
 ;; дробную часть в сторону нуля.
 (defun pts:round-int (n)
   (fix (+ n (if (minusp n) -0.5 0.5)))
+)
+
+;; Перевод миллиметров в метры.
+(defun pts:mm-to-m (mm)
+  (/ (float mm) 1000.0)
 )
 
 (defun pts:unix-path (path)
@@ -130,9 +136,13 @@
         (strcat
           "\n  "
           (itoa n)
-          ":  X=" (itoa (car pt))
-          "  Y=" (itoa (cadr pt))
-          "  Z=" (itoa (caddr pt))
+          ":  X=" (itoa (car pt)) " мм"
+          "  Y=" (itoa (cadr pt)) " мм"
+          "  Z=" (itoa (caddr pt)) " мм"
+          "  |  "
+          (rtos (pts:mm-to-m (car pt)) 2 3) " м  "
+          (rtos (pts:mm-to-m (cadr pt)) 2 3) " м  "
+          (rtos (pts:mm-to-m (caddr pt)) 2 3) " м"
         )
       )
       (append rows (list (list n (car pt) (cadr pt) (caddr pt) ename)))
@@ -257,9 +267,12 @@
              (setq cells (vlax-get-property sheet 'Cells))
 
              (vlax-put-property (pts:excel-cell cells 1 1) 'Value2 "N")
-             (vlax-put-property (pts:excel-cell cells 1 2) 'Value2 "X")
-             (vlax-put-property (pts:excel-cell cells 1 3) 'Value2 "Y")
-             (vlax-put-property (pts:excel-cell cells 1 4) 'Value2 "Z")
+             (vlax-put-property (pts:excel-cell cells 1 2) 'Value2 "X, мм")
+             (vlax-put-property (pts:excel-cell cells 1 3) 'Value2 "Y, мм")
+             (vlax-put-property (pts:excel-cell cells 1 4) 'Value2 "Z, мм")
+             (vlax-put-property (pts:excel-cell cells 1 5) 'Value2 "X, м")
+             (vlax-put-property (pts:excel-cell cells 1 6) 'Value2 "Y, м")
+             (vlax-put-property (pts:excel-cell cells 1 7) 'Value2 "Z, м")
 
              (setq row 2)
              (foreach item rows
@@ -267,6 +280,9 @@
                (vlax-put-property (pts:excel-cell cells row 2) 'Value2 (nth 1 item))
                (vlax-put-property (pts:excel-cell cells row 3) 'Value2 (nth 2 item))
                (vlax-put-property (pts:excel-cell cells row 4) 'Value2 (nth 3 item))
+               (vlax-put-property (pts:excel-cell cells row 5) 'Value2 (pts:mm-to-m (nth 1 item)))
+               (vlax-put-property (pts:excel-cell cells row 6) 'Value2 (pts:mm-to-m (nth 2 item)))
+               (vlax-put-property (pts:excel-cell cells row 7) 'Value2 (pts:mm-to-m (nth 3 item)))
                (setq row (1+ row))
              )
 
@@ -340,14 +356,17 @@
       (write-char 239 file)
       (write-char 187 file)
       (write-char 191 file)
-      (write-line "N;X;Y;Z" file)
+      (write-line "N;X, мм;Y, мм;Z, мм;X, м;Y, м;Z, м" file)
       (foreach item rows
         (write-line
           (strcat
             (itoa (nth 0 item)) ";"
             (itoa (nth 1 item)) ";"
             (itoa (nth 2 item)) ";"
-            (itoa (nth 3 item))
+            (itoa (nth 3 item)) ";"
+            (rtos (pts:mm-to-m (nth 1 item)) 2 3) ";"
+            (rtos (pts:mm-to-m (nth 2 item)) 2 3) ";"
+            (rtos (pts:mm-to-m (nth 3 item)) 2 3)
           )
           file
         )
