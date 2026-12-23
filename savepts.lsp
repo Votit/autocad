@@ -155,21 +155,41 @@
 ;;; ------------------------------------------------------------
 
 ;; Последовательные клики. Enter завершает выбор.
-(defun pts:pick-by-clicks (/ rows sel ename)
-  (setq rows '())
+;; Промах по пустому месту не заканчивает команду: entsel в этом случае
+;; тоже возвращает nil, поэтому отличаем промах от Enter через ERRNO.
+;; ERRNO = 7  — клик мимо объекта
+;; ERRNO = 52 — нажат Enter
+(defun pts:pick-by-clicks (/ rows sel ename done old-errno)
+  (setq rows '()
+        done nil
+        old-errno (getvar "ERRNO")
+  )
   (princ "\nКликайте точки по одной. Порядок кликов станет номерами в Excel.")
   (princ "\nEnter — закончить выбор.")
-  (while (setq sel (entsel "\nВыберите точку или Enter для завершения: "))
-    (setq ename (car sel))
+  (while (not done)
+    (setvar "ERRNO" 0)
+    (setq sel (entsel "\nВыберите точку или Enter для завершения: "))
     (cond
-      ((not (pts:supported-p ename))
-        (princ "\nЭто не точка. Нужен объект POINT или блок INSERT.")
+      (sel
+        (setq ename (car sel))
+        (cond
+          ((not (pts:supported-p ename))
+            (princ "\nЭто не точка. Нужен объект POINT или блок INSERT.")
+          )
+          (T
+            (setq rows (pts:add-row rows ename))
+          )
+        )
+      )
+      ((= (getvar "ERRNO") 7)
+        ;; Клик мимо точки: ничего не делаем и продолжаем выбор.
       )
       (T
-        (setq rows (pts:add-row rows ename))
+        (setq done T)
       )
     )
   )
+  (setvar "ERRNO" old-errno)
   rows
 )
 
